@@ -4,4 +4,5 @@
     <string name="intro_hint">下から上へめくって、ちぎって捨てる</string>
     <string name="remove_ads">広告を消す+ペンの色(%s)</string>
     <string name="remove_ads_plain">広告を消す+ペンの色</string>
+    <string name="privacy_settings">プライバシー設定</string>
 </resources>

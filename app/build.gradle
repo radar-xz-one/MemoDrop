@@ -17,7 +17,7 @@ android {
         applicationId "com.memo.drop"
         minSdk 24
         targetSdk 36
-        versionCode 13
+        versionCode 14
         versionName "1.0"
     }
 
@@ -55,11 +55,16 @@ android {
     kotlinOptions {
         jvmTarget = '1.8'
     }
+
+    buildFeatures {
+        buildConfig true
+    }
 }
 
 dependencies {
     implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
     implementation 'com.android.billingclient:billing:9.1.0'
 }

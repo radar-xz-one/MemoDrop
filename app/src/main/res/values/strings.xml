@@ -4,4 +4,5 @@
     <string name="intro_hint">Swipe up from the bottom to tear</string>
     <string name="remove_ads">Remove ads &amp; pen colors (%s)</string>
     <string name="remove_ads_plain">Remove ads &amp; pen colors</string>
+    <string name="privacy_settings">Privacy settings</string>
 </resources>

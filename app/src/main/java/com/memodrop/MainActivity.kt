@@ -18,6 +18,10 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
+import com.google.android.ump.ConsentDebugSettings
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 
 class MainActivity : AppCompatActivity() {
 
@@ -29,6 +33,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var colorBar: LinearLayout
     private val penColors = intArrayOf(Color.BLACK, 0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFFF2B600.toInt(), 0xFF6D4C41.toInt())
     private var adView: AdView? = null
+    private lateinit var removeAdsRow: LinearLayout
+    private lateinit var privacySettings: TextView
+    private var consentDone = false
+    private var canRequestAds = false
+    private var privacyRequired = false
+    private var adsRemoved = false
+
+    private companion object {
+        const val TEST_DEVICE_ID = "BCB1D0C7B4DE8532FEE26216513D0A84"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +60,8 @@ class MainActivity : AppCompatActivity() {
         canvas.onTearStartListener = ::playTearSound
 
         adContainer = findViewById(R.id.ad_banner_container)
+        removeAdsRow = findViewById(R.id.remove_ads_row)
+        privacySettings = findViewById(R.id.privacy_settings)
         removeAds = findViewById(R.id.remove_ads)
         colorBar = findViewById(R.id.color_bar)
         buildColorBar()
@@ -53,17 +69,50 @@ class MainActivity : AppCompatActivity() {
             if (price != null) removeAds.text = getString(R.string.remove_ads, price)
         }
         removeAds.setOnClickListener { billing.purchase() }
+        privacySettings.setOnClickListener {
+            UserMessagingPlatform.showPrivacyOptionsForm(this) {}
+        }
         applyAdsRemoved(BillingManager.isAdsRemoved(this))
         billing.start()
+        requestConsent()
 
         canvas.loadFromStorage()
         if (!canvas.hasMemo()) canvas.startIntro()
     }
 
+    private fun requestConsent() {
+        val info = UserMessagingPlatform.getConsentInformation(this)
+        val params = ConsentRequestParameters.Builder().apply {
+            if (BuildConfig.DEBUG) setConsentDebugSettings(
+                ConsentDebugSettings.Builder(this@MainActivity)
+                    .setDebugGeography(ConsentDebugSettings.DebugGeography.DEBUG_GEOGRAPHY_EEA)
+                    .apply { if (TEST_DEVICE_ID.isNotBlank()) addTestDeviceHashedId(TEST_DEVICE_ID) }
+                    .build()
+            )
+        }.build()
+        info.requestConsentInfoUpdate(this, params,
+            {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
+                    consentDone = true
+                    canRequestAds = info.canRequestAds()
+                    privacyRequired = info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                    applyAdsRemoved(adsRemoved)
+                }
+            },
+            {
+                consentDone = true
+                canRequestAds = info.canRequestAds()
+                applyAdsRemoved(adsRemoved)
+            }
+        )
+    }
+
     private fun applyAdsRemoved(removed: Boolean) {
+        adsRemoved = removed
         val vis = if (removed) View.GONE else View.VISIBLE
         adContainer.visibility = vis
-        removeAds.visibility = vis
+        removeAdsRow.visibility = vis
+        privacySettings.visibility = if (!removed && privacyRequired) View.VISIBLE else View.GONE
         colorBar.visibility = if (removed) View.VISIBLE else View.GONE
         canvas.eraserMode = false
         canvas.penColor = if (removed) getSharedPreferences("MemoDrop", MODE_PRIVATE).getInt("pen_color", Color.BLACK) else Color.BLACK
@@ -72,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             adView?.destroy()
             adContainer.removeAllViews()
             adView = null
-        } else if (adView == null) {
+        } else if (adView == null && consentDone && canRequestAds) {
             MobileAds.initialize(this)
             adView = AdView(this).apply {
                 setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this@MainActivity, (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()))
