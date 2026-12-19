@@ -200,7 +200,7 @@ class HandwritingCanvas @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (isAnimating) return false
+        if (isAnimating && event.action == MotionEvent.ACTION_DOWN) return false
 
         val x = event.x
         val y = event.y
@@ -250,7 +250,7 @@ class HandwritingCanvas @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (isDragging) {
                     isDragging = false
-                    if (peel >= dragThreshold) performTearAnimation() else animatePeel(peel, 0f, 150, null)
+                    if (peel >= dragThreshold && event.action == MotionEvent.ACTION_UP) performTearAnimation() else animatePeel(peel, 0f, 150, null)
                 } else if (ignoring) {
                     ignoring = false
                 } else if (erasing) {

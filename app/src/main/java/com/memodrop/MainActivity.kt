@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private var canRequestAds = false
     private var privacyRequired = false
     private var adsRemoved = false
+    private var stateApplied = false
 
     private companion object {
         const val TEST_DEVICE_ID = "BCB1D0C7B4DE8532FEE26216513D0A84"
@@ -90,34 +91,42 @@ class MainActivity : AppCompatActivity() {
                     .build()
             )
         }.build()
+        fun finish() {
+            if (isDestroyed) return
+            consentDone = true
+            canRequestAds = info.canRequestAds()
+            privacyRequired = info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+            applyAdsRemoved(adsRemoved)
+        }
+        if (info.canRequestAds()) finish()
         info.requestConsentInfoUpdate(this, params,
             {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
-                    consentDone = true
-                    canRequestAds = info.canRequestAds()
-                    privacyRequired = info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-                    applyAdsRemoved(adsRemoved)
-                }
+                if (isDestroyed) return@requestConsentInfoUpdate
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) { finish() }
             },
-            {
-                consentDone = true
-                canRequestAds = info.canRequestAds()
-                applyAdsRemoved(adsRemoved)
-            }
+            { finish() }
         )
     }
 
     private fun applyAdsRemoved(removed: Boolean) {
+        val changed = !stateApplied || removed != adsRemoved
         adsRemoved = removed
-        val vis = if (removed) View.GONE else View.VISIBLE
-        adContainer.visibility = vis
-        removeAdsRow.visibility = vis
+        stateApplied = true
+        if (changed) {
+            val vis = if (removed) View.GONE else View.VISIBLE
+            adContainer.visibility = vis
+            removeAdsRow.visibility = vis
+            colorBar.visibility = if (removed) View.VISIBLE else View.GONE
+            canvas.eraserMode = false
+            canvas.penColor = if (removed) getSharedPreferences("MemoDrop", MODE_PRIVATE).getInt("pen_color", Color.BLACK) else Color.BLACK
+            updateColorSelection()
+        }
         privacySettings.visibility = if (!removed && privacyRequired) View.VISIBLE else View.GONE
-        colorBar.visibility = if (removed) View.VISIBLE else View.GONE
-        canvas.eraserMode = false
-        canvas.penColor = if (removed) getSharedPreferences("MemoDrop", MODE_PRIVATE).getInt("pen_color", Color.BLACK) else Color.BLACK
-        updateColorSelection()
-        if (removed) {
+        updateAdView()
+    }
+
+    private fun updateAdView() {
+        if (adsRemoved) {
             adView?.destroy()
             adContainer.removeAllViews()
             adView = null
@@ -180,7 +189,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        adView?.resume()
         billing.refreshOwned()
+    }
+
+    override fun onPause() {
+        adView?.pause()
+        super.onPause()
     }
 
     override fun onDestroy() {

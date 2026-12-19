@@ -9,7 +9,6 @@
 .cxx
 local.properties
 app/build
-gradle
 
 # signing (never commit)
 *.keystore

@@ -47,11 +47,12 @@ class BillingManager(private val activity: Activity, private val onAdsRemovedCha
     }
 
     fun refreshOwned() {
-        if (client.isReady) queryOwned()
+        if (client.isReady) queryOwned() else start()
     }
 
     fun purchase() {
-        val d = details ?: run { start(); return }
+        val d = details
+        if (d == null || !client.isReady) { start(); return }
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).build()))
             .build()
