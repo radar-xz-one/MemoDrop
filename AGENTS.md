@@ -97,3 +97,8 @@
 - 同意: 前回同意済みなら先に広告初期化、失敗時も「プライバシー設定」判定、破棄済みActivityは無視。`onPause/onResume` で広告を pause/resume
 - `.gitignore` の `gradle` 除外を削除(ラッパーを追跡)。リモートURLから認証情報を除去(トークンはGitHub側で失効させること)
 - 未対応(必要になったら): 確定済みの線のBitmapキャッシュ、座標のdp化、`onDraw` 内のオブジェクト生成削減
+
+## versionCode 16(2026-12-30)
+- 消しゴムを部分消去式に変更: 触れた部分の点だけを除去し、線は残り部分に分割される(保存形式は同じ)。`eraseAt`/`insertStrokePiece` 参照
+- Edge-to-edge対応: `androidx.activity:activity:1.10.1` を明示追加し `enableEdgeToEdge()` をonCreateで呼ぶ(Play Consoleのエッジツーエッジ警告対策)。AppCompat 1.7.1に更新
+- 実機確認済み: 線の途中消去で2本に分割・全消去・再起動後の復元

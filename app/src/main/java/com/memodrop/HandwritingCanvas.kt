@@ -270,20 +270,54 @@ class HandwritingCanvas @JvmOverloads constructor(
 
     private fun eraseAt(x1: Float, y1: Float, x2: Float, y2: Float) {
         val r = ERASER_RADIUS_DP * density
-        val steps = (Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()) / (r / 2)).toInt() + 1
-        for (i in strokes.indices.reversed()) {
+        var i = strokes.size - 1
+        while (i >= 0) {
             val pts = strokes[i]
-            val hit = (0..steps).any { k ->
-                val t = k / steps.toFloat()
-                val px = x1 + (x2 - x1) * t
-                val py = y1 + (y2 - y1) * t
-                (0 until pts.size / 2 - 1).any { j -> distToSegment(px, py, pts[2 * j], pts[2 * j + 1], pts[2 * j + 2], pts[2 * j + 3]) <= r }
+            val n = pts.size / 2
+            var hit = false
+            for (v in 0 until n) {
+                if (distToSegment(pts[2 * v], pts[2 * v + 1], x1, y1, x2, y2) <= r) {
+                    hit = true
+                    break
+                }
             }
-            if (hit) {
-                strokes.removeAt(i); strokeColors.removeAt(i); paths.removeAt(i)
-                erasedAny = true
+            if (!hit) {
+                i--
+                continue
             }
+            val keep = BooleanArray(n)
+            for (v in 0 until n) {
+                keep[v] = distToSegment(pts[2 * v], pts[2 * v + 1], x1, y1, x2, y2) > r
+            }
+            val color = strokeColors[i]
+            strokes.removeAt(i); strokeColors.removeAt(i); paths.removeAt(i)
+            var insertAt = i
+            var runStart = -1
+            for (v in 0..n) {
+                val k = v < n && keep[v]
+                if (k && runStart < 0) runStart = v
+                if (!k && runStart >= 0) {
+                    insertAt = insertStrokePiece(insertAt, pts, runStart, v, color)
+                    runStart = -1
+                }
+            }
+            erasedAny = true
+            i--
         }
+    }
+
+    private fun insertStrokePiece(index: Int, src: FloatArray, vFrom: Int, vTo: Int, color: Int): Int {
+        val count = vTo - vFrom
+        if (count < 2) return index
+        val piece = FloatArray(count * 2)
+        for (v in 0 until count) {
+            piece[2 * v] = src[2 * (vFrom + v)]
+            piece[2 * v + 1] = src[2 * (vFrom + v) + 1]
+        }
+        strokes.add(index, piece)
+        strokeColors.add(index, color)
+        paths.add(index, buildPath(piece))
+        return index + 1
     }
 
     private fun distToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
